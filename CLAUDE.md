@@ -2,6 +2,41 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Product
+
+TeachFlow AI is a modular desktop workspace that cuts teachers' prep time: guided educational workflows (quiz generator, lesson planner, rubric generator, worksheet maker, essay grader, …), not a chatbot. Modules: Dashboard, Discover Tools/Marketplace, My Resources, AI Providers, Workflow Engine, Device Intelligence, Settings. Each tool has its own config → validation → execution → review/edit/regenerate → save/export flow. Build reusable foundations first, then a few complete tools, then expand.
+
+Non-negotiable principles:
+
+- **AI-agnostic.** Workflows never call provider-specific APIs directly; keep provider config, model capabilities, auth, request handling, prompt templates, workflow execution and output normalization separate. Don't assume all providers share capabilities. Cloud (OpenAI, Anthropic, Gemini, …) and local (Ollama, LM Studio, …) must be clearly distinguishable to the user.
+- **User control & privacy.** The user always knows which provider/model is used, its cost and privacy implications. Never silently switch providers or send user documents to a cloud service.
+- **Secrets.** API keys live only in OS secure storage, handled in Rust; never in the frontend, `localStorage` or plaintext config. Never log secrets or user content. Never reuse CLI auth tokens or scrape credentials.
+- **Untrusted content.** Treat webview content, AI output, imported files and marketplace workflows as untrusted. No arbitrary code execution; marketplace workflows need an explicit trust/permission model.
+- **Modest hardware.** Development machine is modest: avoid heavy dependencies, background processes, memory-hungry designs, and requiring heavy local models.
+- **UI**: a serious productivity tool, not a generic AI dashboard: no gratuitous gradients/glassmorphism/animation/card grids. Clear navigation and hierarchy, useful empty/loading/error states, keyboard accessible. Don't make major design decisions without understanding the teacher's workflow.
+
+## Working rules
+
+- **Do without asking:** edit/create/refactor source, fix bugs, add tests and error handling, update docs, run local validation, make routine technical decisions. Execute approved tasks end to end (implement → validate → inspect diff → report); split large tasks into batches and keep going within the approved scope. No long plans or repo-wide re-audits for routine work.
+- **Ask first:** installing dependencies, `git push`, merging branches/PRs, destructive git operations or deleting project data, product-vision or major user-facing behavior changes, major architectural dependencies, changes to security boundaries or credential handling. Never bypass approval mechanisms.
+- **Git:** never work on `main`. Intended flow is `main` ← `develop` ← `feature/*` (or `chore/*`/`fix/*`) branches via PRs. Each commit is one coherent change; inspect the diff first.
+- **Reporting:** concise: what was done, key files, validation results (only what was actually run), blockers, next task. Label things Implemented / Partial / Planned / Not tested. Push back on technically unsound requests with an alternative.
+- Stack is fixed: Tauri 2 + Rust (privileged/native work, provider calls) and React 19 + TypeScript 6 + Vite 8 (UI). No extra backend framework or runtime without a clear reason.
+
+## Roadmap
+
+0. Repo hygiene (identity, build, type-check, security baseline, CI, docs, dev tooling): **in progress**: lint/format/test tooling awaits dependency approval
+1. App foundation: shell, navigation, layout, design tokens, UI components, routing, loading/error/empty states, dashboard
+2. Domain & data: domain models, local persistence + migrations, settings, resource foundations
+3. AI provider infrastructure: abstraction, secure credential storage, model config, normalization, errors
+4. Workflow engine: definitions, guided config, prompt templates, execution lifecycle, editing/regeneration
+5. First tools: a few complete ones
+6. Resources & export: PDF, DOCX, PPTX
+7. Advanced: marketplace, device intelligence, local AI
+8. Production: security review, performance, cross-platform validation, packaging, signing, releases
+
+The order may change on engineering evidence; flag major changes. Docs (`README.md`, `docs/*.md`) must describe what is actually implemented. Write a doc only when it's needed.
+
 ## Project state
 
 TeachFlow AI is a Tauri 2 desktop app (React 19 + TypeScript + Vite frontend, Rust backend). It is still essentially the stock `create-tauri-app` template: the only real code is the demo `greet` command. The planned structure exists as empty directories (kept in git via `.gitkeep`; delete the `.gitkeep` once a folder has real files):
@@ -21,7 +56,7 @@ Put new code in these locations rather than growing `src/App.tsx`.
 - `npm run tauri build` — production bundles for all targets
 - Rust checks: `cargo check` / `cargo clippy` / `cargo test` from `src-tauri/` (run a single test with `cargo test <name>`)
 
-No JS test runner, ESLint, or Prettier is configured yet (adding them needs the user's approval for new dependencies).
+No JS test runner, ESLint, or Prettier is configured yet.
 
 CI (`.github/workflows/ci.yml`) runs on **Ubuntu only** (no Windows/macOS jobs yet): `npm run build`, plus `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` in `src-tauri/`. Keep these green; `--locked` means `Cargo.lock` must be committed whenever Rust deps change. The token is read-only (`permissions: contents: read`).
 
