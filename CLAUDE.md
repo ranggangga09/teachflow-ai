@@ -25,7 +25,7 @@ Non-negotiable principles:
 
 ## Roadmap
 
-0. Repo hygiene (identity, build, type-check, security baseline, CI, docs, dev tooling): **in progress**: lint/format/test tooling awaits dependency approval
+0. Repo hygiene (identity, build, type-check, security baseline, CI, docs, dev tooling): **done**, pending PR review
 1. App foundation: shell, navigation, layout, design tokens, UI components, routing, loading/error/empty states, dashboard
 2. Domain & data: domain models, local persistence + migrations, settings, resource foundations
 3. AI provider infrastructure: abstraction, secure credential storage, model config, normalization, errors
@@ -52,13 +52,14 @@ Put new code in these locations rather than growing `src/App.tsx`.
 - `npm run tauri dev` — run the full desktop app (starts Vite via `beforeDevCommand`, then compiles and launches the Rust side)
 - `npm run dev` — frontend only in a browser at http://localhost:1420 (`invoke()` calls fail outside Tauri)
 - `npm run typecheck` — `tsc --noEmit` for `src/` (tsconfig.json) and for `vite.config.ts` (tsconfig.node.json)
-- `npm run build` — `typecheck` + Vite build to `dist/`; currently the only type-check/"lint" step
+- `npm run build` — `typecheck` + Vite build to `dist/`
+- `npm run lint` — ESLint (flat config `eslint.config.js`: `@eslint/js` + `typescript-eslint` recommended + `react-hooks`); not type-aware, to stay fast
+- `npm run format` / `npm run format:check` — Prettier with default options (`.prettierrc.json` is `{}`)
+- `npm test` — Vitest (`vitest run`), node environment, files `src/**/*.test.{ts,tsx}`; single file: `npx vitest run src/path/file.test.ts`, filter by name: `-t "<name>"`
 - `npm run tauri build` — production bundles for all targets
 - Rust checks: `cargo check` / `cargo clippy` / `cargo test` from `src-tauri/` (run a single test with `cargo test <name>`)
 
-No JS test runner, ESLint, or Prettier is configured yet.
-
-CI (`.github/workflows/ci.yml`) runs on **Ubuntu only** (no Windows/macOS jobs yet): `npm run build`, plus `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` in `src-tauri/`. Keep these green; `--locked` means `Cargo.lock` must be committed whenever Rust deps change. The token is read-only (`permissions: contents: read`).
+CI (`.github/workflows/ci.yml`) runs on **Ubuntu only** (no Windows/macOS jobs yet) for PRs and pushes to `main`/`develop`: `npm run lint`, `npm run format:check`, `npm run build`, `npm test`, plus `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` in `src-tauri/`. Keep these green; `--locked` means `Cargo.lock` must be committed whenever Rust deps change. The token is read-only (`permissions: contents: read`).
 
 ## Architecture
 
@@ -70,5 +71,5 @@ CI (`.github/workflows/ci.yml`) runs on **Ubuntu only** (no Windows/macOS jobs y
 - **No dynamic `<style>` injection** (CSS-in-JS runtimes, libraries that append `<style>` tags): in production builds Tauri adds a nonce to `style-src` whenever the HTML contains `<style>`, and a nonce makes browsers ignore `'unsafe-inline'`, so such styles break in `tauri build` while working in dev. Use plain CSS files / CSS modules. React `style={{...}}` props are fine (set via CSSOM, not subject to CSP).
 - The asset protocol is not enabled (no `protocol-asset` Cargo feature, no `assetProtocol` config), so the CSP has no `asset:` source; add both together if local files must be shown in the webview.
 - **Window** (`tauri.conf.json` `app.windows[0]`): starts maximized; restored size 1200×680, minimum 960×560 (logical px). Sized for 1366×768 and FHD@150% laptops; design layouts to work at 960×560.
-- `vite.config.ts` still uses `@ts-expect-error` on `node:process` because `@types/node` is not installed.
+- TypeScript 6 defaults `types` to `[]`: `tsconfig.node.json` opts into `"types": ["node"]`; `src/` gets Vite types via `src/vite-env.d.ts`. Vitest APIs are imported explicitly (`import { describe, it, expect } from "vitest"`), no globals.
 - TypeScript is strict with `noUnusedLocals`/`noUnusedParameters`, so unused code fails `npm run build`.
