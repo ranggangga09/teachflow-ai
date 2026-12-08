@@ -1,0 +1,73 @@
+/*
+ * Design tokens. Light theme = exercise-book paper; dark theme = chalkboard.
+ * Components use only these custom properties, never raw colors.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Color */
+  --color-paper: #f7f9fb;
+  --color-surface: #ffffff;
+  --color-sidebar: #eef2f7;
+  --color-ink: #1b2a41;
+  --color-ink-muted: #52627a;
+  --color-rule: #c9d6e8;
+  --color-rule-strong: #9fb3cf;
+  --color-pen: #2350a0;
+  --color-pen-hover: #1a3f80;
+  --color-pen-contrast: #ffffff;
+  --color-pen-soft: #e2eaf7;
+  --color-margin: #c8402f;
+  --color-danger: #b3261e;
+  --color-focus: #2350a0;
+
+  /* Type */
+  --font-ui:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu,
+    Cantarell, "Helvetica Neue", Arial, sans-serif;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+  --weight-regular: 400;
+  --weight-medium: 550;
+  --weight-bold: 680;
+
+  /* Space (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Shape & layout */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --sidebar-width: 15rem;
+  --content-max: 68rem;
+  --measure: 68ch;
+  --focus-ring: 0 0 0 2px var(--color-paper), 0 0 0 4px var(--color-focus);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #1e2a27;
+    --color-surface: #24322e;
+    --color-sidebar: #19231f;
+    --color-ink: #eef1ec;
+    --color-ink-muted: #a9b5ae;
+    --color-rule: #3a4b45;
+    --color-rule-strong: #566a62;
+    --color-pen: #9cc0ff;
+    --color-pen-hover: #bcd4ff;
+    --color-pen-contrast: #10203a;
+    --color-pen-soft: #2b3d4f;
+    --color-margin: #e07a6c;
+    --color-danger: #ff9b91;
+    --color-focus: #9cc0ff;
+  }
+}

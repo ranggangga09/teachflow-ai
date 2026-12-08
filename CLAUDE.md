@@ -26,7 +26,7 @@ Non-negotiable principles:
 ## Roadmap
 
 0. Repo hygiene (identity, build, type-check, security baseline, CI, docs, dev tooling): **done**, pending PR review
-1. App foundation: shell, navigation, layout, design tokens, UI components, routing, loading/error/empty states, dashboard
+1. App foundation: shell, navigation, layout, design tokens, UI components, routing, loading/error/empty states, dashboard: **foundation in progress** (shell, nav, tokens, i18n, state components, placeholder pages done)
 2. Domain & data: domain models, local persistence + migrations, settings, resource foundations
 3. AI provider infrastructure: abstraction, secure credential storage, model config, normalization, errors
 4. Workflow engine: definitions, guided config, prompt templates, execution lifecycle, editing/regeneration
@@ -39,13 +39,19 @@ The order may change on engineering evidence; flag major changes. Docs (`README.
 
 ## Project state
 
-TeachFlow AI is a Tauri 2 desktop app (React 19 + TypeScript + Vite frontend, Rust backend). It is still essentially the stock `create-tauri-app` template: the only real code is the demo `greet` command. The planned structure exists as empty directories (kept in git via `.gitkeep`; delete the `.gitkeep` once a folder has real files):
+Tauri 2 desktop app (React 19 + TypeScript + Vite frontend, Rust backend). The app shell exists; every section is a placeholder with an honest empty state, no product features yet. The Rust side registers no commands yet.
 
-- `src/features/` — `ai-providers`, `dashboard`, `device-intelligence`, `marketplace`, `resources`, `settings`, `workflows` (feature-sliced modules)
-- `src/components/{layout,ui}`, `src/hooks`, `src/lib`, `src/types`, `src/app`
-- `docs/`
+Frontend layout (dependency direction: `app` → `features` → `components`/`i18n`, never the reverse):
 
-Put new code in these locations rather than growing `src/App.tsx`.
+- `src/main.tsx` — mounts `app/App`, imports `styles/tokens.css` + `styles/base.css`
+- `src/app/` — composition: `App.tsx` (route state → page map, per-page `ErrorBoundary` keyed by route), `routes.ts` (`RouteId` derived from `en.nav.items`, nav groups), `Sidebar.tsx`
+- `src/features/<module>/` — one folder per product module with its page(s): `dashboard`, `marketplace` (Tools), `resources`, `ai-providers`, `device-intelligence`, `settings`; `workflows` is still empty
+- `src/components/layout/` (`AppShell`, `Page`: page heading takes focus on mount) and `src/components/ui/` (`Button`, `EmptyState`, `LoadingState`, `ErrorState` on top of `StateMessage`): generic, must not import from `app`/`features`
+- `src/i18n/` — `en.ts` is the source catalog; `Messages = typeof en`, so another locale (e.g. `id`) must supply every key. Add it to `Locale` + `catalogs` in `catalogs.ts`. Components read strings via `useMessages()`, fill `{placeholders}` with `format()`. **No hard-coded UI strings in components.**
+- `src/styles/` — `tokens.css` (all colors/spacing/type as CSS custom properties; light = exercise-book paper, dark = chalkboard via `prefers-color-scheme`) and `base.css`. Components style with **CSS Modules** (`*.module.css`) using only tokens, never raw colors.
+- `src/hooks`, `src/lib`, `src/types`, `docs/` are empty placeholders (`.gitkeep`).
+
+Navigation is plain React state, no router library: add one only when nested/deep-linkable routes are actually needed. System font stack only (external fonts are blocked by CSP and the app must work offline).
 
 ## Commands
 

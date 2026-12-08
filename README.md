@@ -2,7 +2,7 @@
 
 TeachFlow AI aims to be a desktop workspace for teachers: guided, AI-assisted workflows for preparing educational materials (quizzes, lesson plans, rubrics, worksheets, …), with your choice of cloud or local AI provider.
 
-> **Status: early development.** The repository currently contains the project scaffold and baseline configuration only; no product features are implemented yet. See the roadmap in [`CLAUDE.md`](CLAUDE.md).
+> **Status: early development.** The app currently has its navigation shell with placeholder sections only; no product features are implemented yet. See the roadmap in [`CLAUDE.md`](CLAUDE.md).
 
 ## Stack
 
