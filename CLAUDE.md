@@ -1,0 +1,75 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Product
+
+TeachFlow AI is a modular desktop workspace that cuts teachers' prep time: guided educational workflows (quiz generator, lesson planner, rubric generator, worksheet maker, essay grader, …), not a chatbot. Modules: Dashboard, Discover Tools/Marketplace, My Resources, AI Providers, Workflow Engine, Device Intelligence, Settings. Each tool has its own config → validation → execution → review/edit/regenerate → save/export flow. Build reusable foundations first, then a few complete tools, then expand.
+
+Non-negotiable principles:
+
+- **AI-agnostic.** Workflows never call provider-specific APIs directly; keep provider config, model capabilities, auth, request handling, prompt templates, workflow execution and output normalization separate. Don't assume all providers share capabilities. Cloud (OpenAI, Anthropic, Gemini, …) and local (Ollama, LM Studio, …) must be clearly distinguishable to the user.
+- **User control & privacy.** The user always knows which provider/model is used, its cost and privacy implications. Never silently switch providers or send user documents to a cloud service.
+- **Secrets.** API keys live only in OS secure storage, handled in Rust; never in the frontend, `localStorage` or plaintext config. Never log secrets or user content. Never reuse CLI auth tokens or scrape credentials.
+- **Untrusted content.** Treat webview content, AI output, imported files and marketplace workflows as untrusted. No arbitrary code execution; marketplace workflows need an explicit trust/permission model.
+- **Modest hardware.** Development machine is modest: avoid heavy dependencies, background processes, memory-hungry designs, and requiring heavy local models.
+- **UI**: a serious productivity tool, not a generic AI dashboard: no gratuitous gradients/glassmorphism/animation/card grids. Clear navigation and hierarchy, useful empty/loading/error states, keyboard accessible. Don't make major design decisions without understanding the teacher's workflow.
+
+## Working rules
+
+- **Do without asking:** edit/create/refactor source, fix bugs, add tests and error handling, update docs, run local validation, make routine technical decisions. Execute approved tasks end to end (implement → validate → inspect diff → report); split large tasks into batches and keep going within the approved scope. No long plans or repo-wide re-audits for routine work.
+- **Ask first:** installing dependencies, `git push`, merging branches/PRs, destructive git operations or deleting project data, product-vision or major user-facing behavior changes, major architectural dependencies, changes to security boundaries or credential handling. Never bypass approval mechanisms.
+- **Git:** never work on `main`. Intended flow is `main` ← `develop` ← `feature/*` (or `chore/*`/`fix/*`) branches via PRs. Each commit is one coherent change; inspect the diff first.
+- **Reporting:** concise: what was done, key files, validation results (only what was actually run), blockers, next task. Label things Implemented / Partial / Planned / Not tested. Push back on technically unsound requests with an alternative.
+- Stack is fixed: Tauri 2 + Rust (privileged/native work, provider calls) and React 19 + TypeScript 6 + Vite 8 (UI). No extra backend framework or runtime without a clear reason.
+
+## Roadmap
+
+0. Repo hygiene (identity, build, type-check, security baseline, CI, docs, dev tooling): **done**, pending PR review
+1. App foundation: shell, navigation, layout, design tokens, UI components, routing, loading/error/empty states, dashboard
+2. Domain & data: domain models, local persistence + migrations, settings, resource foundations
+3. AI provider infrastructure: abstraction, secure credential storage, model config, normalization, errors
+4. Workflow engine: definitions, guided config, prompt templates, execution lifecycle, editing/regeneration
+5. First tools: a few complete ones
+6. Resources & export: PDF, DOCX, PPTX
+7. Advanced: marketplace, device intelligence, local AI
+8. Production: security review, performance, cross-platform validation, packaging, signing, releases
+
+The order may change on engineering evidence; flag major changes. Docs (`README.md`, `docs/*.md`) must describe what is actually implemented. Write a doc only when it's needed.
+
+## Project state
+
+TeachFlow AI is a Tauri 2 desktop app (React 19 + TypeScript + Vite frontend, Rust backend). It is still essentially the stock `create-tauri-app` template: the only real code is the demo `greet` command. The planned structure exists as empty directories (kept in git via `.gitkeep`; delete the `.gitkeep` once a folder has real files):
+
+- `src/features/` — `ai-providers`, `dashboard`, `device-intelligence`, `marketplace`, `resources`, `settings`, `workflows` (feature-sliced modules)
+- `src/components/{layout,ui}`, `src/hooks`, `src/lib`, `src/types`, `src/app`
+- `docs/`
+
+Put new code in these locations rather than growing `src/App.tsx`.
+
+## Commands
+
+- `npm run tauri dev` — run the full desktop app (starts Vite via `beforeDevCommand`, then compiles and launches the Rust side)
+- `npm run dev` — frontend only in a browser at http://localhost:1420 (`invoke()` calls fail outside Tauri)
+- `npm run typecheck` — `tsc --noEmit` for `src/` (tsconfig.json) and for `vite.config.ts` (tsconfig.node.json)
+- `npm run build` — `typecheck` + Vite build to `dist/`
+- `npm run lint` — ESLint (flat config `eslint.config.js`: `@eslint/js` + `typescript-eslint` recommended + `react-hooks`); not type-aware, to stay fast
+- `npm run format` / `npm run format:check` — Prettier with default options (`.prettierrc.json` is `{}`)
+- `npm test` — Vitest (`vitest run`), node environment, files `src/**/*.test.{ts,tsx}`; single file: `npx vitest run src/path/file.test.ts`, filter by name: `-t "<name>"`
+- `npm run tauri build` — production bundles for all targets
+- Rust checks: `cargo check` / `cargo clippy` / `cargo test` from `src-tauri/` (run a single test with `cargo test <name>`)
+
+CI (`.github/workflows/ci.yml`) runs on **Ubuntu only** (no Windows/macOS jobs yet) for PRs and pushes to `main`/`develop`: `npm run lint`, `npm run format:check`, `npm run build`, `npm test`, plus `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` in `src-tauri/`. Keep these green; `--locked` means `Cargo.lock` must be committed whenever Rust deps change. The token is read-only (`permissions: contents: read`).
+
+## Architecture
+
+- **Frontend → backend calls** go through `invoke("<command>", args)` from `@tauri-apps/api/core`. Each command is a `#[tauri::command]` fn in `src-tauri/src/lib.rs` and **must be registered** in `tauri::generate_handler![...]` in `run()`. Argument keys are camelCase on the JS side, mapped to snake_case Rust params.
+- `src-tauri/src/main.rs` only calls `teachflow_ai_lib::run()`; all app setup (plugins, commands, state) lives in `lib.rs`. The lib is named `teachflow_ai_lib` to avoid a bin/lib name clash on Windows.
+- **Permissions**: Tauri 2 capability system — plugin APIs used from the frontend must be granted in `src-tauri/capabilities/default.json` (currently `core:default`, `opener:default`). Adding a plugin means adding the Cargo crate, the npm package, `.plugin(...)` in `lib.rs`, and its permission here.
+- Vite dev server port **1420 is fixed** (`strictPort`) because `tauri.conf.json` `devUrl` points to it; HMR uses 1421 when `TAURI_DEV_HOST` is set (mobile dev). Vite ignores `src-tauri/**`.
+- **CSP** is set in `tauri.conf.json` (`app.security.csp`). Tauri injects it only into the embedded assets it serves over `tauri://` in builds; in desktop `tauri dev` the webview loads the Vite server directly and **no CSP is enforced** (`devCsp` only applies to the mobile dev proxy). So `tauri dev` can't reveal CSP breakage: test it with `npm run tauri build -- --debug --no-bundle` and run `src-tauri/target/debug/teachflow-ai`. Outbound network from the webview is blocked (`connect-src` is only `'self'` + IPC): call external APIs (e.g. AI providers) from Rust commands, not from the frontend. Widen the CSP deliberately, never by setting it to `null`.
+- **No dynamic `<style>` injection** (CSS-in-JS runtimes, libraries that append `<style>` tags): in production builds Tauri adds a nonce to `style-src` whenever the HTML contains `<style>`, and a nonce makes browsers ignore `'unsafe-inline'`, so such styles break in `tauri build` while working in dev. Use plain CSS files / CSS modules. React `style={{...}}` props are fine (set via CSSOM, not subject to CSP).
+- The asset protocol is not enabled (no `protocol-asset` Cargo feature, no `assetProtocol` config), so the CSP has no `asset:` source; add both together if local files must be shown in the webview.
+- **Window** (`tauri.conf.json` `app.windows[0]`): starts maximized; restored size 1200×680, minimum 960×560 (logical px). Sized for 1366×768 and FHD@150% laptops; design layouts to work at 960×560.
+- TypeScript 6 defaults `types` to `[]`: `tsconfig.node.json` opts into `"types": ["node"]`; `src/` gets Vite types via `src/vite-env.d.ts`. Vitest APIs are imported explicitly (`import { describe, it, expect } from "vitest"`), no globals.
+- TypeScript is strict with `noUnusedLocals`/`noUnusedParameters`, so unused code fails `npm run build`.
