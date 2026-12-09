@@ -31,7 +31,7 @@ Features listed as planned are not available yet. See [the project roadmap and d
 - [React 19](https://react.dev/) — user interface
 - [TypeScript 6](https://www.typescriptlang.org/) — frontend application code
 - [Vite 8](https://vite.dev/) — development server and build tooling
-- [SQLite](https://www.sqlite.org/) via \`rusqlite\` — local application data
+- [SQLite](https://www.sqlite.org/) via `rusqlite` — local application data
 
 ## Getting started
 
@@ -46,50 +46,50 @@ Install:
 
 ### Install dependencies
 
-\`\`\`sh
+```sh
 npm install
-\`\`\`
+```
 
 ### Run the desktop app
 
-\`\`\`sh
+```sh
 npm run tauri dev
-\`\`\`
+```
 
 ### Frontend development
 
-\`\`\`sh
+```sh
 npm run dev
-\`\`\`
+```
 
 ### Build and check
 
 From the repository root:
 
-\`\`\`sh
+```sh
 npm run lint
 npm run typecheck
 npm test
 npm run format:check
 npm run build
-\`\`\`
+```
 
 Run the Rust checks from the Tauri backend directory:
 
-\`\`\`sh
+```sh
 cd src-tauri
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-\`\`\`
+```
 
 ## Project structure
 
-\`\`\`text
+```text
 src/          React + TypeScript frontend
 src-tauri/    Tauri application and Rust backend
 reports/      Development phase review reports
-\`\`\`
+```
 
 ## Project principles
 
