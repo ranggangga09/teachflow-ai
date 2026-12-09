@@ -19,6 +19,7 @@
   --color-pen-soft: #e2eaf7;
   --color-margin: #c8402f;
   --color-danger: #b3261e;
+  --color-success: #2a7a3b;
   --color-focus: #2350a0;
 
   /* Type */
@@ -68,6 +69,7 @@
     --color-pen-soft: #2b3d4f;
     --color-margin: #e07a6c;
     --color-danger: #ff9b91;
+    --color-success: #7bbf8a;
     --color-focus: #9cc0ff;
   }
 }
