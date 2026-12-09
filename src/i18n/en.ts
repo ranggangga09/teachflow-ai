@@ -15,10 +15,10 @@ export const en = {
     },
     items: {
       dashboard: "Dashboard",
-      tools: "Tools",
-      resources: "My resources",
-      aiProviders: "AI providers",
-      device: "This device",
+      tools: "Discover Tools",
+      resources: "My Resources",
+      aiProviders: "AI Providers",
+      device: "This Device",
       settings: "Settings",
     },
   },
@@ -44,7 +44,7 @@ export const en = {
       notAvailable: "Not available yet",
     },
     tools: {
-      title: "Tools",
+      title: "Discover Tools",
       description:
         "Guided tools for quizzes, lesson plans, rubrics and worksheets.",
       emptyTitle: "No tools yet",
@@ -52,20 +52,20 @@ export const en = {
         "Tools arrive once an AI provider can be connected. Each one walks you through a single teaching task.",
     },
     resources: {
-      title: "My resources",
+      title: "My Resources",
       description: "Materials you created and saved.",
       emptyTitle: "Nothing saved yet",
       emptyBody: "Results you save from a tool appear here.",
     },
     aiProviders: {
-      title: "AI providers",
+      title: "AI Providers",
       description: "Services and local models TeachFlow AI can use.",
       emptyTitle: "No provider connected",
       emptyBody:
         "Connecting providers isn't available yet. Keys will be stored in your system's secure storage, never in plain files.",
     },
     device: {
-      title: "This device",
+      title: "This Device",
       description: "What this computer can run locally.",
       emptyTitle: "Device check not available yet",
       emptyBody:

@@ -26,8 +26,8 @@ Non-negotiable principles:
 ## Roadmap
 
 0. Repo hygiene (identity, build, type-check, security baseline, CI, docs, dev tooling): **done**, pending PR review
-1. App foundation: shell, navigation, layout, design tokens, UI components, routing, loading/error/empty states, dashboard: **foundation in progress** (shell, nav, tokens, i18n, state components, placeholder pages done)
-2. Domain & data: domain models, local persistence + migrations, settings, resource foundations
+1. App foundation: shell, navigation, layout, design tokens, UI components, routing, loading/error/empty states, dashboard: **foundation done** (shell, nav, tokens, i18n, state components, placeholder pages)
+2. Domain & data: domain models, local persistence + migrations, settings, resource foundations: **in progress**: domain models, workflow engine, Quiz Generator contract and SQLite persistence (preferences, resources) done; no UI uses them yet
 3. AI provider infrastructure: abstraction, secure credential storage, model config, normalization, errors
 4. Workflow engine: definitions, guided config, prompt templates, execution lifecycle, editing/regeneration
 5. First tools: a few complete ones
@@ -39,19 +39,31 @@ The order may change on engineering evidence; flag major changes. Docs (`README.
 
 ## Project state
 
-Tauri 2 desktop app (React 19 + TypeScript + Vite frontend, Rust backend). The app shell exists; every section is a placeholder with an honest empty state, no product features yet. The Rust side registers no commands yet.
+Tauri 2 desktop app (React 19 + TypeScript + Vite frontend, Rust backend). The app shell exists; every section is a placeholder with an honest empty state, no product features yet. The Rust side only exposes storage commands (`src-tauri/src/commands.rs`); no UI calls them yet.
 
 Frontend layout (dependency direction: `app` → `features` → `components`/`i18n`, never the reverse):
 
 - `src/main.tsx` — mounts `app/App`, imports `styles/tokens.css` + `styles/base.css`
 - `src/app/` — composition: `App.tsx` (route state → page map, per-page `ErrorBoundary` keyed by route), `routes.ts` (`RouteId` derived from `en.nav.items`, nav groups), `Sidebar.tsx`
-- `src/features/<module>/` — one folder per product module with its page(s): `dashboard`, `marketplace` (Tools), `resources`, `ai-providers`, `device-intelligence`, `settings`; `workflows` is still empty
+- `src/features/<module>/` — one folder per product module with its page(s): `dashboard`, `marketplace` (Discover Tools), `resources`, `ai-providers`, `device-intelligence` (This Device), `settings`; `workflows` is still empty. Nav labels and page titles use Title Case
 - `src/components/layout/` (`AppShell`, `Page`: page heading takes focus on mount) and `src/components/ui/` (`Button`, `EmptyState`, `LoadingState`, `ErrorState` on top of `StateMessage`): generic, must not import from `app`/`features`
 - `src/i18n/` — `en.ts` is the source catalog; `Messages = typeof en`, so another locale (e.g. `id`) must supply every key. Add it to `Locale` + `catalogs` in `catalogs.ts`. Components read strings via `useMessages()`, fill `{placeholders}` with `format()`. **No hard-coded UI strings in components.**
 - `src/styles/` — `tokens.css` (all colors/spacing/type as CSS custom properties; light = exercise-book paper, dark = chalkboard via `prefers-color-scheme`) and `base.css`. Components style with **CSS Modules** (`*.module.css`) using only tokens, never raw colors.
-- `src/hooks`, `src/lib`, `src/types`, `docs/` are empty placeholders (`.gitkeep`).
+- `src/domain/` — framework-free domain logic (ESLint forbids importing React, Tauri, `app`, `features`, `components`, `i18n`, `lib` here). See "Domain & workflow engine" below.
+- `src/lib/ipc.ts` — `callCommand()`: the **only** place that calls `invoke()`; returns `Result<T, AppError>`. `src/lib/storage.ts` — typed preferences/resources repository on top of it; re-validates everything read back.
+- `src/hooks`, `src/types`, `docs/` are empty placeholders (`.gitkeep`).
 
 Navigation is plain React state, no router library: add one only when nested/deep-linkable routes are actually needed. System font stack only (external fonts are blocked by CSP and the app must work offline).
+
+## Domain & workflow engine
+
+- **Errors**: one `AppError { code, message, retryable, fieldErrors? }` (`domain/core/errors.ts`). Expected failures are returned as `Result` (`domain/core/result.ts`), not thrown. `message` is developer-facing; the UI localizes by `code`. Field validation yields `FieldError { field, code, params }` codes, never sentences.
+- **Rust contract**: commands return `Result<T, CommandError>` (`src-tauri/src/error.rs`), serialized as `{ code, message }`; codes must match `ErrorCode` in `errors.ts` (tests on both sides pin this). Storage failures use `storage_failed`.
+- **Untrusted input**: anything from forms, storage, Rust or a model is `unknown` and goes through a validator/parser (`FieldReader` in `domain/core/validation.ts`) that drops unknown fields.
+- **Workflow = definition + executor + session.** `WorkflowDefinition` (`domain/workflow/definition.ts`) owns `validateInput` and `parseOutput` (model output is untrusted). A `WorkflowExecutor` produces raw output and must honor its `AbortSignal`; none exists yet (AI providers are Phase 3), so nothing can run a workflow in the app. `createWorkflowSession` (`session.ts`) drives the pure state machine in `execution.ts` (`draft → running → review → accepted`, plus `failed`/`cancelled`, retry/regenerate, edit), ignores late results from superseded attempts, and exposes `subscribe`/`getState` for `useSyncExternalStore`.
+- **Quiz Generator** contract: `domain/quiz/` (`QuizInput`: subject, topic, education level + grade within the level's range, 1–50 questions, question types, difficulty, output language, optional learning objectives (≤ 5); `Quiz` output with per-type question shapes). New tools follow the same layout and add a `ResourceContent` entry in `domain/resources.ts`.
+- **Providers** (`domain/providers.ts`): `ProviderConfig` has no secret field; `credential` is only `"none" | "stored"`. Cloud base URLs must be https; local ones must be loopback; URLs with embedded credentials are rejected.
+- **Persistence**: SQLite via `rusqlite` (`bundled`), owned entirely by Rust (`src-tauri/src/db/`): file `teachflow.sqlite3` in the app data dir, opened in `setup` and held as managed state behind a `Mutex`. The frontend never sees SQL; it calls the typed commands in `commands.rs` through `src/lib/storage.ts`. **Never add `tauri-plugin-sql`.** Always bind parameters (`params![...]`), never format values into SQL. Schema versions use `PRAGMA user_version`: append a migration to `MIGRATIONS` in `db/migrations.rs`, never edit a released one; each runs in a transaction, and a database from a newer app version is refused. Rust checks the envelope (ids, kinds, sizes, required metadata); the domain parsers own the detailed shape and re-validate on load. **No credentials in SQLite**: `save_preferences` rejects secret-looking keys; API keys go to OS secure storage (Phase 3, not implemented).
 
 ## Commands
 
@@ -71,7 +83,7 @@ CI (`.github/workflows/ci.yml`) runs on **Ubuntu only** (no Windows/macOS jobs y
 
 - **Frontend → backend calls** go through `invoke("<command>", args)` from `@tauri-apps/api/core`. Each command is a `#[tauri::command]` fn in `src-tauri/src/lib.rs` and **must be registered** in `tauri::generate_handler![...]` in `run()`. Argument keys are camelCase on the JS side, mapped to snake_case Rust params.
 - `src-tauri/src/main.rs` only calls `teachflow_ai_lib::run()`; all app setup (plugins, commands, state) lives in `lib.rs`. The lib is named `teachflow_ai_lib` to avoid a bin/lib name clash on Windows.
-- **Permissions**: Tauri 2 capability system — plugin APIs used from the frontend must be granted in `src-tauri/capabilities/default.json` (currently `core:default`, `opener:default`). Adding a plugin means adding the Cargo crate, the npm package, `.plugin(...)` in `lib.rs`, and its permission here.
+- **Permissions**: Tauri 2 capability system — plugin APIs used from the frontend must be granted in `src-tauri/capabilities/default.json` (currently only `core:default`; no plugins are installed). Adding a plugin means adding the Cargo crate, the npm package, `.plugin(...)` in `lib.rs`, and its permission here.
 - Vite dev server port **1420 is fixed** (`strictPort`) because `tauri.conf.json` `devUrl` points to it; HMR uses 1421 when `TAURI_DEV_HOST` is set (mobile dev). Vite ignores `src-tauri/**`.
 - **CSP** is set in `tauri.conf.json` (`app.security.csp`). Tauri injects it only into the embedded assets it serves over `tauri://` in builds; in desktop `tauri dev` the webview loads the Vite server directly and **no CSP is enforced** (`devCsp` only applies to the mobile dev proxy). So `tauri dev` can't reveal CSP breakage: test it with `npm run tauri build -- --debug --no-bundle` and run `src-tauri/target/debug/teachflow-ai`. Outbound network from the webview is blocked (`connect-src` is only `'self'` + IPC): call external APIs (e.g. AI providers) from Rust commands, not from the frontend. Widen the CSP deliberately, never by setting it to `null`.
 - **No dynamic `<style>` injection** (CSS-in-JS runtimes, libraries that append `<style>` tags): in production builds Tauri adds a nonce to `style-src` whenever the HTML contains `<style>`, and a nonce makes browsers ignore `'unsafe-inline'`, so such styles break in `tauri build` while working in dev. Use plain CSS files / CSS modules. React `style={{...}}` props are fine (set via CSSOM, not subject to CSP).

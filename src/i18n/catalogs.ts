@@ -1,8 +1,9 @@
 import { createContext, useContext } from "react";
+import type { UiLocale } from "../domain/preferences";
 import { en, type Messages } from "./en";
 
-/** Supported UI locales. Add e.g. `"id"` here together with its catalog. */
-export type Locale = "en";
+/** Supported UI locales: add e.g. `"id"` to `uiLocales` in the domain, then its catalog here. */
+export type Locale = UiLocale;
 
 export const catalogs: Record<Locale, Messages> = { en };
 
