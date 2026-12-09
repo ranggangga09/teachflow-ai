@@ -7,7 +7,12 @@
 //! runtime worker is never stuck waiting on SQLite or the lock, and the main
 //! (UI) thread is never involved.
 
-use crate::db::{self, Database, resources::Resource, resources::ResourceSummary};
+use crate::db::{
+    self, Database,
+    providers::{ProviderInput, ProviderRecord},
+    resources::Resource,
+    resources::ResourceSummary,
+};
 use crate::error::{CommandError, ErrorCode};
 use serde_json::Value;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -33,6 +38,32 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+fn now_iso() -> String {
+    let millis = now_ms();
+    let secs = millis / 1000;
+    let ms = millis % 1000;
+    // Format as simplified ISO 8601 UTC (matches JS `new Date().toISOString()`).
+    let days_since_epoch = secs / 86400;
+    let time_of_day = secs % 86400;
+    let hours = time_of_day / 3600;
+    let minutes = (time_of_day % 3600) / 60;
+    let seconds = time_of_day % 60;
+
+    // Civil date from days since 1970-01-01 (algorithm from Howard Hinnant).
+    let z = days_since_epoch + 719468;
+    let era = z / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+
+    format!("{y:04}-{m:02}-{d:02}T{hours:02}:{minutes:02}:{seconds:02}.{ms:03}Z")
 }
 
 #[tauri::command]
@@ -77,4 +108,36 @@ pub async fn list_resources(
 #[tauri::command]
 pub async fn delete_resource(db: State<'_, Database>, id: String) -> Result<bool, CommandError> {
     blocking(&db, move |db| db::resources::delete(db, &id)).await
+}
+
+// --- Provider configuration commands ---
+
+#[tauri::command]
+pub async fn save_provider(
+    db: State<'_, Database>,
+    provider: ProviderInput,
+) -> Result<(), CommandError> {
+    let now = now_iso();
+    blocking(&db, move |db| db::providers::save(db, &provider, &now)).await
+}
+
+#[tauri::command]
+pub async fn get_provider(
+    db: State<'_, Database>,
+    id: String,
+) -> Result<Option<ProviderRecord>, CommandError> {
+    blocking(&db, move |db| db::providers::get(db, &id)).await
+}
+
+#[tauri::command]
+pub async fn list_providers(db: State<'_, Database>) -> Result<Vec<ProviderRecord>, CommandError> {
+    blocking(&db, db::providers::list).await
+}
+
+#[tauri::command]
+pub async fn delete_provider_config(
+    db: State<'_, Database>,
+    id: String,
+) -> Result<bool, CommandError> {
+    blocking(&db, move |db| db::providers::delete(db, &id)).await
 }

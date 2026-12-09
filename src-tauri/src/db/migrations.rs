@@ -24,6 +24,18 @@ const MIGRATIONS: &[&str] = &[
          updated_at TEXT NOT NULL
      );
      CREATE INDEX resources_by_updated_at ON resources (updated_at DESC);",
+    // 2: AI provider configurations (credentials are in OS keychain, not here).
+    "CREATE TABLE providers (
+         id         TEXT PRIMARY KEY,
+         label      TEXT NOT NULL,
+         kind       TEXT NOT NULL CHECK (kind IN ('cloud', 'local')),
+         protocol   TEXT NOT NULL,
+         base_url   TEXT NOT NULL,
+         model      TEXT NOT NULL,
+         credential TEXT NOT NULL DEFAULT 'none' CHECK (credential IN ('none', 'stored')),
+         created_at TEXT NOT NULL,
+         updated_at TEXT NOT NULL
+     );",
 ];
 
 pub const LATEST_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -71,7 +83,7 @@ mod tests {
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap();
-        assert_eq!(tables, ["preferences", "resources"]);
+        assert_eq!(tables, ["preferences", "providers", "resources"]);
     }
 
     #[test]
@@ -108,5 +120,50 @@ mod tests {
             )
             .unwrap();
         assert_eq!(preferences_exists, 0, "partial migration must roll back");
+    }
+
+    #[test]
+    fn upgrades_from_version_1_without_losing_data() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        // Apply only migration 1.
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATIONS[0]).unwrap();
+        tx.pragma_update(None, "user_version", 1).unwrap();
+        tx.commit().unwrap();
+        // Insert data into the Phase 1–2 tables.
+        conn.execute(
+            "INSERT INTO preferences (id, data, updated_at) VALUES (1, '{\"uiLocale\":\"en\"}', 100)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO resources (id, kind, title, subject, language, content, metadata, created_at, updated_at)
+             VALUES ('r1', 'quiz', 'Quiz', 'Math', 'en', '{}', '{}', '2026-01-01', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+        // Upgrade to latest (migration 2).
+        migrate(&mut conn).unwrap();
+        assert_eq!(schema_version(&conn).unwrap(), LATEST_VERSION);
+        // Existing data must survive.
+        let pref: String = conn
+            .query_row("SELECT data FROM preferences WHERE id = 1", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(pref.contains("uiLocale"));
+        let res_count: i64 = conn
+            .query_row("SELECT count(*) FROM resources", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(res_count, 1);
+        // New table must exist.
+        let providers_exists: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE name = 'providers'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(providers_exists, 1);
     }
 }

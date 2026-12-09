@@ -24,6 +24,10 @@ pub fn run() {
             commands::get_resource,
             commands::list_resources,
             commands::delete_resource,
+            commands::save_provider,
+            commands::get_provider,
+            commands::list_providers,
+            commands::delete_provider_config,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

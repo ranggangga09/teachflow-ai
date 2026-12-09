@@ -4,6 +4,7 @@
 
 mod migrations;
 pub mod preferences;
+pub mod providers;
 pub mod resources;
 
 pub use migrations::{LATEST_VERSION, migrate, schema_version};
