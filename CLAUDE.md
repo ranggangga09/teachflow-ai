@@ -23,6 +23,33 @@ Non-negotiable principles:
 - **Reporting:** concise: what was done, key files, validation results (only what was actually run), blockers, next task. Label things Implemented / Partial / Planned / Not tested. Push back on technically unsound requests with an alternative.
 - Stack is fixed: Tauri 2 + Rust (privileged/native work, provider calls) and React 19 + TypeScript 6 + Vite 8 (UI). No extra backend framework or runtime without a clear reason.
 
+## Review handoff
+
+Each major phase produces a review report at `reports/PHASE-<N>-REVIEW.md` using the template in `reports/TEMPLATE.md`. This enables cross-tool review (e.g. ChatGPT reviewing a branch Claude Code implemented).
+
+**Report integrity:**
+
+- Every section in the template is mandatory; mark sections "N/A" only when genuinely inapplicable.
+- Test results must be actual command output — never fabricated or paraphrased. If a check was not run, write "Not tested" with the reason.
+- Security findings must reference specific `file:line` locations and be labeled: verified, suspected, or not tested.
+- Never overwrite or delete a previous phase report.
+
+**Workflow** (extends the git rules above):
+
+1. Implement and validate on the feature branch.
+2. Generate the phase report.
+3. Present summary + `git status` to user; wait for commit approval.
+4. After commit, wait for push approval.
+5. After push, provide: repo URL, branch name, base commit, HEAD commit, and a direct link to the report file on the branch.
+6. Do not start the next phase until the user confirms the review is complete and approved.
+
+**Handoff deliverables** (provided to user after push):
+
+- Repository: `https://github.com/ranggangga09/teachflow-ai.git`
+- Branch: `feature/<name>`
+- Report: `reports/PHASE-<N>-REVIEW.md` (on the same branch)
+- Base and HEAD commits
+
 ## Roadmap
 
 0. Repo hygiene (identity, build, type-check, security baseline, CI, docs, dev tooling): **done**, pending PR review
